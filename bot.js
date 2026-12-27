@@ -11,17 +11,14 @@ const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET;
 const DOCUMENT_URL = "https://rykuzii.github.io/digital-rose/";
 
 const app = express();
-
 app.use(express.json());
 
 bot.command("start", async (ctx) => {
+  console.log("START_CHAT_ID:", ctx.chat.id);
+
   await ctx.reply(
     "Добро пожаловать в Office Assistant.\n\nСервис готов к работе. Используйте доступные команды."
   );
-});
-
-bot.command("id", async (ctx) => {
-  await ctx.reply(`Идентификатор пользователя: ${ctx.from.id}`);
 });
 
 bot.command("send", async (ctx) => {
@@ -56,10 +53,22 @@ app.get("/", (req, res) => {
   res.send("Office Assistant is running.");
 });
 
-app.post(`/webhook/${WEBHOOK_SECRET}`, webhookCallback(bot, "express"));
+app.post(
+  `/webhook/${WEBHOOK_SECRET}`,
+  webhookCallback(bot, "express")
+);
 
 const PORT = process.env.PORT || 10000;
 
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`Office Assistant listening on ${PORT}`);
+app.listen(PORT, "0.0.0.0", async () => {
+  try {
+    const webhookUrl =
+      `${process.env.RENDER_EXTERNAL_URL}/webhook/${WEBHOOK_SECRET}`;
+
+    await bot.api.setWebhook(webhookUrl);
+
+    console.log("Office Assistant webhook is active.");
+  } catch (error) {
+    console.error("Webhook setup failed:", error);
+  }
 });
