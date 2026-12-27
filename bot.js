@@ -5,7 +5,6 @@ const { Bot, InlineKeyboard, webhookCallback } = require("grammy");
 const bot = new Bot(process.env.BOT_TOKEN);
 
 const OWNER_ID = process.env.OWNER_ID;
-const ARINA_ID = process.env.ARINA_ID;
 const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET;
 
 const DOCUMENT_URL = "https://rykuzii.github.io/digital-rose/";
@@ -13,21 +12,52 @@ const DOCUMENT_URL = "https://rykuzii.github.io/digital-rose/";
 const app = express();
 app.use(express.json());
 
+// Временное хранилище ID получателя
+let arinaChatId = process.env.ARINA_ID || null;
+
+// Проверка работы сервиса
+app.get("/", (req, res) => {
+  res.send("Office Assistant is running.");
+});
+
+// Приветствие и регистрация чата Арины
 bot.command("start", async (ctx) => {
-  console.log("START_CHAT_ID:", ctx.chat.id);
+  const userId = String(ctx.from.id);
+
+  if (userId === OWNER_ID) {
+    return ctx.reply(
+      "Добро пожаловать в Office Assistant.\n\nСервис готов к работе."
+    );
+  }
+
+  arinaChatId = String(ctx.chat.id);
+
+  console.log("Recipient registered:", arinaChatId);
 
   await ctx.reply(
     "Добро пожаловать в Office Assistant.\n\nСервис готов к работе. Используйте доступные команды."
   );
 });
 
+// Получение собственного ID
+bot.command("id", async (ctx) => {
+  await ctx.reply(
+    `Идентификатор пользователя: ${ctx.from.id}`
+  );
+});
+
+// Отправка сообщения Арине
 bot.command("send", async (ctx) => {
   if (String(ctx.from.id) !== OWNER_ID) {
-    return ctx.reply("Недостаточно прав для выполнения операции.");
+    return ctx.reply(
+      "Недостаточно прав для выполнения операции."
+    );
   }
 
-  if (!ARINA_ID) {
-    return ctx.reply("Не указан идентификатор получателя.");
+  if (!arinaChatId) {
+    return ctx.reply(
+      "Получатель ещё не зарегистрирован."
+    );
   }
 
   const keyboard = new InlineKeyboard().webApp(
@@ -37,7 +67,7 @@ bot.command("send", async (ctx) => {
 
   try {
     await bot.api.sendMessage(
-      ARINA_ID,
+      arinaChatId,
       "Для вас подготовлен новый документ. Откройте его для просмотра.",
       { reply_markup: keyboard }
     );
@@ -45,19 +75,19 @@ bot.command("send", async (ctx) => {
     await ctx.reply("Операция выполнена успешно.");
   } catch (error) {
     console.error(error);
-    await ctx.reply("Не удалось выполнить операцию. Проверьте настройки.");
+    await ctx.reply(
+      "Не удалось выполнить операцию. Проверьте настройки."
+    );
   }
 });
 
-app.get("/", (req, res) => {
-  res.send("Office Assistant is running.");
-});
-
+// Webhook Telegram
 app.post(
   `/webhook/${WEBHOOK_SECRET}`,
   webhookCallback(bot, "express")
 );
 
+// Запуск сервера и регистрация webhook
 const PORT = process.env.PORT || 10000;
 
 app.listen(PORT, "0.0.0.0", async () => {
