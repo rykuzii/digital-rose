@@ -2,12 +2,12 @@
 {
   "name": "office-assistant",
   "version": "1.0.0",
-  "description": "Office Assistant Telegram Bot",
   "main": "bot.js",
   "scripts": {
     "start": "node bot.js"
   },
   "dependencies": {
+    "express": "^4.21.2",
     "grammy": "^1.38.3"
   }
 }
