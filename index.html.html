@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>For u — everlasting rose</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#020106}
+canvas{display:block;width:100%;height:100%}
+#replay{position:fixed;right:22px;bottom:20px;padding:11px 17px;border:1px solid #a45b83;border-radius:30px;background:#100812;color:#ffe4f2;font:11px Arial;letter-spacing:.16em;cursor:pointer}
+#replay:hover{background:#291226}
+#code-panel{position:fixed;left:50%;bottom:5.2%;transform:translateX(-50%);width:min(530px,calc(100vw - 42px));height:178px;padding:10px 14px 9px;border:1px solid rgba(255,75,170,.62);border-radius:11px;background:linear-gradient(145deg,rgba(18,5,17,.91),rgba(8,4,13,.88));backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);color:rgba(255,210,231,.78);font:10px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:0;pointer-events:none;box-shadow:0 0 18px rgba(255,30,145,.18),inset 0 0 22px rgba(255,40,150,.055)}
+#code-panel:after{content:"";position:absolute;left:8px;right:8px;bottom:0;height:2px;border-radius:4px;background:linear-gradient(90deg,transparent,rgba(255,63,169,.35),#ff3eaa);box-shadow:0 0 12px #ff3eaa}
+#code-head{height:20px;display:flex;align-items:center;gap:7px;margin:-1px 0 6px;padding-bottom:7px;border-bottom:1px solid rgba(255,111,183,.16);color:rgba(255,190,220,.88);font-size:10px;letter-spacing:.02em}
+.code-dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.code-red{background:#ff668a;box-shadow:0 0 7px #ff668a}.code-yellow{background:#ffd16b}.code-green{background:#7de6a1}
+#code-title{margin-left:7px}
+#code-lines{height:112px;overflow:hidden}
+.code-row{display:flex;min-height:15px;white-space:pre;overflow:hidden}
+.code-num{display:inline-block;width:20px;flex:none;text-align:right;margin-right:13px;color:rgba(255,143,194,.38);user-select:none}
+.code-src{color:#f3b4d2}
+.code-key{color:#ff72b7}.code-fn{color:#f6a0d0}.code-str{color:#ffcf91}.code-punc{color:#d9a8cb}
+#code-status{position:absolute;left:14px;right:14px;bottom:8px;display:flex;justify-content:space-between;color:rgba(255,163,204,.55);font:9px ui-monospace,SFMono-Regular,Consolas,monospace}
+#code-caret{display:inline-block;width:5px;height:10px;margin-left:2px;vertical-align:-1px;background:rgba(255,181,215,.85);animation:caretBlink 1s steps(2,start) infinite}
+@keyframes caretBlink{to{visibility:hidden}}
+@media(max-height:560px){#code-panel{bottom:8px;padding:6px 10px;width:min(340px,calc(100vw - 30px));font-size:9px}#code-head{margin-bottom:1px}}
+</style></head>
+<body><canvas id="scene"></canvas>
+<div id="code-panel" aria-hidden="true">
+ <div id="code-head"><i class="code-dot code-red"></i><i class="code-dot code-yellow"></i><i class="code-dot code-green"></i><span id="code-title">rose.js</span></div>
+ <div id="code-lines"></div>
+ <div id="code-status"><span>● rendering...</span><span>particles: 126 482</span></div>
+</div>
+<button id="replay">REPLAY</button>
+<script>
+(()=>{'use strict';
+const c=document.getElementById('scene'),g=c.getContext('2d',{alpha:false});
+let w=0,h=0,dpr=1,stars=[],petals=[],t0=performance.now(),raf=0;
+const TAU=Math.PI*2,clamp=(x,a,b)=>Math.max(0,Math.min(1,(x-a)/(b-a)));
+const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+function resize(){dpr=Math.min(devicePixelRatio||1,1.35);w=innerWidth;h=innerHeight;c.width=Math.floor(w*dpr);c.height=Math.floor(h*dpr);g.setTransform(dpr,0,0,dpr,0,0);stars=Array.from({length:Math.max(430,Math.min(900,Math.floor(w*h/1050)))},()=>({x:Math.random()*w,y:Math.random()*h,r:.28+Math.random()*1.05,p:Math.random()*TAU,s:.55+Math.random()*2.1}));buildRose()}
+function petalLocal(p,u,v){
+ const width=p.width*Math.pow(Math.sin(Math.PI*u),.72)*(1-.13*u),radial=p.r+p.len*u;
+ const x=Math.cos(p.angle)*radial-Math.sin(p.angle)*v*width,y=Math.sin(p.angle)*radial+Math.cos(p.angle)*v*width;
+ const cup=(1-v*v)*Math.sin(Math.PI*u)*13,curl=Math.pow(u,3)*(Math.abs(v)**2)*9;
+ const z=p.z+cup+curl+Math.sin(u*Math.PI)*p.tilt*18;return{x,y,z};
+}
+function buildRose(){petals=[];
+ // Larger, clearly separated overlapping petal layers.
+ const rings=[
+  {n:5,len:68,width:29,r:8,z:28,tilt:.24,hue:338},
+  {n:6,len:91,width:38,r:16,z:15,tilt:.18,hue:333},
+  {n:7,len:116,width:48,r:29,z:2,tilt:.12,hue:328},
+  {n:8,len:132,width:55,r:45,z:-12,tilt:.08,hue:323}
+ ];
+ rings.forEach((R,ri)=>{for(let k=0;k<R.n;k++){
+  const angle=TAU*k/R.n+ri*.37+(ri===3?.18:0),p={...R,ri,k,angle,seed:Math.random(),points:[],outline:[]};
+  const nu=22,nv=13;for(let a=0;a<=nu;a++)for(let b=0;b<=nv;b++){const u=a/nu,v=b/nv*2-1;p.points.push({...petalLocal(p,u,v),u,v,tw:Math.random()*TAU,sz:.55+Math.random()*.72})}
+  for(let a=0;a<=34;a++)p.outline.push(petalLocal(p,a/34,-1));for(let a=34;a>=0;a--)p.outline.push(petalLocal(p,a/34,1));petals.push(p);
+ }});
+ // Inner curled petals create a recognizable layered rose heart.
+ for(let k=0;k<5;k++){const p={n:5,len:48,width:22,r:2,z:39,tilt:.3,hue:345,ri:4,k,angle:k*TAU/5+.4,seed:Math.random(),points:[],outline:[]};
+  for(let a=0;a<=18;a++)for(let b=0;b<=10;b++){const u=a/18,v=b/10*2-1;p.points.push({...petalLocal(p,u,v),u,v,tw:Math.random()*TAU,sz:.6+Math.random()*.7})}
+  for(let a=0;a<=26;a++)p.outline.push(petalLocal(p,a/26,-1));for(let a=26;a>=0;a--)p.outline.push(petalLocal(p,a/26,1));petals.push(p);
+ }
+ // Green calyx/sepals removed: keep the bloom purely pink.
+
+}
+function sway(q,p,now){
+ // Each petal flexes gently around its own base; the flower itself never spins.
+ const a=Math.sin(now*.00115+p.seed*8+p.ri*.7)*(.035+p.ri*.003)+Math.sin(now*.00073+p.k*1.9)*.012;
+ const bx=Math.cos(p.angle)*p.r,by=Math.sin(p.angle)*p.r,dx=q.x-bx,dy=q.y-by,co=Math.cos(a),si=Math.sin(a);
+ return{x:bx+dx*co-dy*si,y:by+dx*si+dy*co,z:q.z};
+}
+function project(q,cx,cy,scale,extra=0,seed=0){const perspective=1/(1+q.z/820);return{x:cx+q.x*scale*perspective+extra*Math.cos(seed*9.7),y:cy-q.y*scale*perspective+extra*Math.sin(seed*6.1),z:q.z,scale:perspective}}
+function background(now){g.fillStyle='#020106';g.fillRect(0,0,w,h);for(const s of stars){const a=.2+.65*(.5+.5*Math.sin(now*.001*s.s+s.p));g.globalAlpha=a;g.fillStyle='#fff4fb';g.beginPath();g.arc(s.x,s.y,s.r,0,TAU);g.fill();if(s.r>.95){g.globalAlpha=a*.4;g.fillRect(s.x-2.5,s.y-.35,5,.7);g.fillRect(s.x-.35,s.y-2.5,.7,5)}if(s.r>1.05){g.globalAlpha=a*.28;g.beginPath();g.arc(s.x,s.y,3.2+s.r,0,TAU);g.strokeStyle='#ffd9ee';g.lineWidth=.35;g.stroke()}}g.globalAlpha=1}
+function draw(now){const elapsed=(now-t0)/1000,appear=smooth(elapsed/1.9),dissolve=0,textIn=smooth((elapsed-.55)/1.25),cx=w*.5,cy=h*.425,scale=Math.min(w/390,h/470,1.72)*.78;
+ background(now);const glow=g.createRadialGradient(cx,cy,3,cx,cy,Math.min(w,h)*.43);glow.addColorStop(0,'rgba(255,66,158,.16)');glow.addColorStop(.55,'rgba(143,24,94,.055)');glow.addColorStop(1,'rgba(0,0,0,0)');g.globalAlpha=1-dissolve;g.fillStyle=glow;g.fillRect(0,0,w,h);g.globalAlpha=1;
+ // Draw each independent petal as a softly translucent, dimensional silhouette.
+ const sorted=petals.slice().sort((a,b)=>a.z-b.z);
+ for(const p of sorted){
+  const pts=p.outline.map(q=>project(sway(q,p,now),cx,cy,scale));
+  // Each petal softly catches and releases light at its own rhythm.
+  const phase=now*.0028+p.angle*2.7+p.z*.025;
+  const wave=.5+.5*Math.sin(phase);
+  const pulse=.5+.5*Math.sin(phase*1.08+Math.sin(p.angle*5)*.8);
+  const shimmer=.97+.03*wave;
+  const freqGlow=.5+.5*Math.sin(phase*1.08+p.z*.012);
+  g.save();g.globalAlpha=appear*(1-dissolve)*(.985+.015*shimmer);
+  g.beginPath();g.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)g.lineTo(pts[i].x,pts[i].y);g.closePath();
+  const fill=g.createLinearGradient(cx,cy-150*scale,cx,cy+150*scale);
+  if(p.green){fill.addColorStop(0,'rgba(151,235,174,.34)');fill.addColorStop(.48,'rgba(49,151,91,.25)');fill.addColorStop(1,'rgba(183,255,194,.42)');g.fillStyle=fill;g.shadowColor='rgba(92,230,142,.28)';}
+  else{
+   fill.addColorStop(0,`hsla(${p.hue},92%,${46+(p.z>15?12:0)+pulse*1.8}%,${.26+pulse*.045})`);
+   fill.addColorStop(.5,`hsla(${p.hue+4},98%,${34+pulse*1.8}%,${.16+pulse*.04})`);
+   fill.addColorStop(1,`hsla(${p.hue+9},100%,${64+pulse*1.8}%,${.24+pulse*.045})`);
+   g.fillStyle=fill;g.shadowColor='rgba(255,35,155,.78)';
+  }
+  g.shadowBlur=(13+freqGlow*2)*scale;g.fill();g.shadowBlur=0;
+  g.strokeStyle=p.green?'rgba(181,255,198,.68)':`rgba(255,${82+Math.round(pulse*5)},${174+Math.round(pulse*6)},${.72+pulse*.025})`;
+  g.lineWidth=(1.05+freqGlow*.06)*scale;g.stroke();g.restore();
+ }
+ // Surface particles remain attached to their own gently swaying petal.
+ const all=[];for(const p of petals)for(const q of p.points){const local=sway(q,p,now);all.push({p,q,pr:project(local,cx,cy,scale)})}all.sort((a,b)=>a.pr.z-b.pr.z);
+ for(const o of all){const {p,q,pr}=o,tw=.58+.42*Math.sin(now*.0022+q.tw),edge=Math.abs(q.v)>.78;
+  const dx=pr.x-cx,dy=pr.y-cy,dist=Math.hypot(dx,dy)+.01,seed=q.tw;
+  const release=smooth(dissolve);
+  const travel=release*(34+76*(.5+.5*Math.sin(seed*3.7)));
+  const px=pr.x+(dx/dist)*travel+Math.cos(seed*5.3)*release*18;
+  const py=pr.y+(dy/dist)*travel+Math.sin(seed*4.1)*release*22;
+  // Every rose particle fades all the way to zero; no residual pink dust is left.
+  g.globalAlpha=appear*(1-dissolve)*(.68+clamp(pr.z,-80,220)*.0012)*tw;
+  g.fillStyle=edge?'#ffd4ed':`hsl(${p.hue+Math.sin(q.u*5)*3},100%,${76+q.u*9}%)`;
+  g.beginPath();g.arc(px,py,Math.max(.12,q.sz*scale*(.8+pr.scale*.2)*(1-release*.72)),0,TAU);g.fill()}
+ g.globalAlpha=1;
+ // A soft, layered center instead of a hard glowing dot.
+ g.save();g.globalAlpha=appear*(1-dissolve)*.92;const core=g.createRadialGradient(cx,cy,1,cx,cy,40*scale);core.addColorStop(0,'rgba(255,239,249,.95)');core.addColorStop(.25,'rgba(255,130,194,.58)');core.addColorStop(1,'rgba(255,40,130,0)');g.fillStyle=core;g.beginPath();g.arc(cx,cy,40*scale,0,TAU);g.fill();g.restore();
+ g.globalAlpha=1;
+ // The original elegant handwritten script used in the early rose versions.
+ g.save();g.globalAlpha=textIn*(1-dissolve);g.textAlign='center';g.textBaseline='middle';
+ const titleSize=Math.max(36,Math.min(58,w*.095));
+ g.shadowColor='rgba(255,55,155,.85)';g.shadowBlur=24;
+ g.font=`${titleSize}px 'Great Vibes', cursive`;
+ // Clearly pink lettering with a narrow white highlight that travels across it.
+ const shimmer=(now*.00052)%1;
+ const left=w*.5-125*scale,right=w*.5+125*scale,y=h*.075;
+ const titleGradient=g.createLinearGradient(left,y,right,y);
+ const stops=[
+  [0,'#e84b9b'],
+  [.22,'#f477b5'],
+  [.42,'#ffadd4'],
+  [Math.max(.02,shimmer-.16),'#f477b5'],
+  [Math.max(.03,shimmer-.055),'#fff0f8'],
+  [shimmer,'#ffffff'],
+  [Math.min(.97,shimmer+.055),'#fff0f8'],
+  [Math.min(.98,shimmer+.16),'#f477b5'],
+  [1,'#e84b9b']
+ ];
+ stops.sort((a,b)=>a[0]-b[0]);
+ for(const [position,color] of stops) titleGradient.addColorStop(Math.max(0,Math.min(1,position)),color);
+ g.fillStyle=titleGradient;
+ g.fillText('for u',w*.5,h*.075);
+ g.shadowBlur=8;g.fillStyle='rgba(255,155,205,.18)';
+ g.fillText('for u',w*.5,h*.075);g.restore();
+ raf=requestAnimationFrame(draw)}
+function replay(){cancelAnimationFrame(raf);t0=performance.now();raf=requestAnimationFrame(draw)}
+// Editor-like code panel: a short rose-rendering snippet types line by line.
+const codeLines=[
+ "const rose = new THREE.Group();",
+ "",
+ "for (let i = 0; i < petals; i++) {",
+ "  const curve = getPetalCurve(i);",
+ "  const points = curve.getPoints(200);",
+ "  const geometry = new THREE.BufferGeometry().setFromPoints(points);",
+ "  const material = new THREE.PointsMaterial({",
+ "    color: new THREE.Color(0xff4d9d),",
+ "    size: 0.012,",
+ "    transparent: true,",
+ "  });",
+ "  rose.add(new THREE.Points(geometry, material));",
+ "}"
+];
+const codeTarget=document.getElementById('code-lines');
+let codeLine=0,codeChar=0,typed=[];
+function paintCode(){
+ codeTarget.innerHTML='';
+ const visible=typed.slice(-7);
+ visible.forEach((line,i)=>{
+  const row=document.createElement('div');row.className='code-row';
+  const num=document.createElement('span');num.className='code-num';num.textContent=String(Math.max(1,typed.length-visible.length+i+1));
+  const src=document.createElement('span');src.className='code-src';src.textContent=line;
+  row.append(num,src);codeTarget.append(row);
+ });
+}
+function typeCode(){
+ const line=codeLines[codeLine];
+ if(codeChar<line.length){
+  if(!typed[codeLine])typed[codeLine]='';
+  typed[codeLine]+=line[codeChar++];
+  paintCode();
+  setTimeout(typeCode,42+Math.random()*35);
+ }else{
+  if(codeLine<codeLines.length-1){codeLine++;codeChar=0;typed[codeLine]='';paintCode();setTimeout(typeCode,170)}
+  else{setTimeout(()=>{codeLine=0;codeChar=0;typed=[];paintCode();typeCode()},2300)}
+ }
+}
+paintCode();typeCode();
+document.getElementById('replay').addEventListener('click',replay);addEventListener('resize',resize,{passive:true});resize();replay();
+})();
+</script></body></html>
